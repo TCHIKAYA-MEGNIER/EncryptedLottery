@@ -1,0 +1,1224 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>ZAMA • Encrypted Lottery — Fair VRF on FHE</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta http-equiv="Cross-Origin-Opener-Policy" content="same-origin" />
+    <meta http-equiv="Cross-Origin-Embedder-Policy" content="require-corp" />
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;600;800&display=swap");
+
+      :root {
+        --bg-deep: #0a0118;
+        --bg-mid: #160828;
+        --purple: #a855f7;
+        --pink: #ec4899;
+        --cyan: #06b6d4;
+        --green: #10b981;
+        --gold: #fbbf24;
+        --text: #f3e8ff;
+        --muted: #c4b5fd;
+        --card-bg: rgba(20, 8, 40, 0.7);
+        --border: rgba(168, 85, 247, 0.3);
+        --glow-purple: 0 0 20px rgba(168, 85, 247, 0.5);
+        --glow-pink: 0 0 20px rgba(236, 72, 153, 0.5);
+        --glow-cyan: 0 0 20px rgba(6, 182, 212, 0.5);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        height: 100%;
+      }
+
+      body {
+        font-family: "Inter", system-ui, sans-serif;
+        background:
+          radial-gradient(circle at 20% 20%, rgba(168, 85, 247, 0.15) 0%, transparent 50%),
+          radial-gradient(circle at 80% 80%, rgba(236, 72, 153, 0.15) 0%, transparent 50%),
+          linear-gradient(135deg, var(--bg-deep) 0%, var(--bg-mid) 100%);
+        color: var(--text);
+        overflow-x: hidden;
+        position: relative;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        top: -50%;
+        left: -50%;
+        width: 200%;
+        height: 200%;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 2px,
+          rgba(168, 85, 247, 0.03) 2px,
+          rgba(168, 85, 247, 0.03) 4px
+        );
+        animation: grid-move 20s linear infinite;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      @keyframes grid-move {
+        0% {
+          transform: translateY(0);
+        }
+        100% {
+          transform: translateY(40px);
+        }
+      }
+
+      .container {
+        position: relative;
+        z-index: 1;
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 30px 20px;
+      }
+
+      /* Header */
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 20px 30px;
+        background: var(--card-bg);
+        border: 2px solid var(--border);
+        border-radius: 20px;
+        backdrop-filter: blur(20px);
+        box-shadow:
+          var(--glow-purple),
+          0 10px 40px rgba(0, 0, 0, 0.6);
+        margin-bottom: 30px;
+      }
+
+      .logo {
+        font-family: "Orbitron", monospace;
+        font-size: 28px;
+        font-weight: 900;
+        background: linear-gradient(135deg, var(--purple) 0%, var(--pink) 100%);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        text-shadow: var(--glow-purple);
+        letter-spacing: 2px;
+      }
+
+      .header-controls {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+      }
+
+      .badge {
+        padding: 8px 16px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(236, 72, 153, 0.2));
+        border: 1px solid var(--border);
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+        font-family: "Orbitron", monospace;
+      }
+
+      /* Buttons */
+      .btn {
+        padding: 12px 24px;
+        border-radius: 12px;
+        border: none;
+        font-weight: 800;
+        font-size: 14px;
+        cursor: pointer;
+        transition: all 0.3s;
+        font-family: "Orbitron", monospace;
+        letter-spacing: 1px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .btn::before {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 0;
+        height: 0;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.2);
+        transform: translate(-50%, -50%);
+        transition:
+          width 0.6s,
+          height 0.6s;
+      }
+
+      .btn:hover::before {
+        width: 300px;
+        height: 300px;
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, var(--purple), var(--pink));
+        color: white;
+        box-shadow: var(--glow-purple);
+        position: relative;
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow:
+          var(--glow-pink),
+          0 10px 30px rgba(168, 85, 247, 0.4);
+      }
+
+      .btn-secondary {
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(236, 72, 153, 0.15));
+        color: var(--text);
+        border: 2px solid var(--border);
+      }
+
+      .btn-secondary:hover {
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(236, 72, 153, 0.25));
+        border-color: var(--purple);
+      }
+
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        transform: none !important;
+      }
+
+      /* Grid Layout */
+      .grid {
+        display: grid;
+        grid-template-columns: 1.2fr 0.8fr;
+        gap: 30px;
+        margin-bottom: 30px;
+      }
+
+      @media (max-width: 1024px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Cards */
+      .card {
+        background: var(--card-bg);
+        border: 2px solid var(--border);
+        border-radius: 20px;
+        backdrop-filter: blur(20px);
+        overflow: hidden;
+        box-shadow:
+          var(--glow-purple),
+          0 10px 40px rgba(0, 0, 0, 0.4);
+      }
+
+      .card-header {
+        padding: 20px 25px;
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(236, 72, 153, 0.1));
+        border-bottom: 2px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .card-title {
+        font-family: "Orbitron", monospace;
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--text);
+        letter-spacing: 1px;
+      }
+
+      .card-body {
+        padding: 25px;
+      }
+
+      /* Ticket Section */
+      .ticket-visual {
+        position: relative;
+        padding: 30px;
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.1), rgba(236, 72, 153, 0.1));
+        border: 2px dashed var(--purple);
+        border-radius: 16px;
+        margin-bottom: 25px;
+        text-align: center;
+        min-height: 180px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 15px;
+      }
+
+      .ticket-number-display {
+        font-family: "Orbitron", monospace;
+        font-size: 56px;
+        font-weight: 900;
+        background: linear-gradient(135deg, var(--purple), var(--pink), var(--cyan));
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        animation: glow-pulse 2s infinite;
+      }
+
+      @keyframes glow-pulse {
+        0%,
+        100% {
+          filter: drop-shadow(0 0 10px var(--purple));
+        }
+        50% {
+          filter: drop-shadow(0 0 20px var(--pink));
+        }
+      }
+
+      .ticket-label {
+        font-size: 13px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        font-weight: 600;
+      }
+
+      /* Input Fields */
+      .form-group {
+        margin-bottom: 20px;
+      }
+
+      label {
+        display: block;
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        color: var(--muted);
+        margin-bottom: 8px;
+      }
+
+      input[type="number"] {
+        width: 100%;
+        padding: 14px 18px;
+        background: rgba(10, 1, 24, 0.6);
+        border: 2px solid var(--border);
+        border-radius: 12px;
+        color: var(--text);
+        font-size: 16px;
+        font-weight: 600;
+        font-family: "Orbitron", monospace;
+        outline: none;
+        transition: all 0.3s;
+      }
+
+      input[type="number"]:focus {
+        border-color: var(--purple);
+        box-shadow: var(--glow-purple);
+      }
+
+      /* State Badge */
+      .state-badge {
+        display: inline-block;
+        padding: 10px 20px;
+        border-radius: 20px;
+        font-family: "Orbitron", monospace;
+        font-weight: 700;
+        font-size: 14px;
+        letter-spacing: 1px;
+        animation: state-glow 2s infinite;
+      }
+
+      .state-open {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.2));
+        color: var(--green);
+        border: 2px solid var(--green);
+        box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+      }
+
+      .state-closed {
+        background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(245, 158, 11, 0.2));
+        color: var(--gold);
+        border: 2px solid var(--gold);
+        box-shadow: 0 0 20px rgba(251, 191, 36, 0.3);
+      }
+
+      .state-winner {
+        background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(14, 165, 233, 0.2));
+        color: var(--cyan);
+        border: 2px solid var(--cyan);
+        box-shadow: 0 0 20px rgba(6, 182, 212, 0.3);
+      }
+
+      @keyframes state-glow {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.7;
+        }
+      }
+
+      /* Info Grid */
+      .info-grid {
+        display: grid;
+        gap: 12px;
+      }
+
+      .info-row {
+        display: grid;
+        grid-template-columns: 160px 1fr;
+        gap: 15px;
+        padding: 12px;
+        background: rgba(10, 1, 24, 0.4);
+        border-radius: 10px;
+        border: 1px solid rgba(168, 85, 247, 0.2);
+      }
+
+      .info-label {
+        font-size: 13px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      .info-value {
+        font-family: "Orbitron", monospace;
+        color: var(--text);
+        font-weight: 600;
+        word-break: break-all;
+      }
+
+      .mono {
+        font-family: "Orbitron", monospace;
+        font-size: 12px;
+      }
+
+      /* Result Box */
+      .result-box {
+        padding: 20px;
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.1), rgba(236, 72, 153, 0.05));
+        border: 2px solid var(--border);
+        border-radius: 12px;
+        margin: 15px 0;
+        font-family: "Orbitron", monospace;
+      }
+
+      .result-winner {
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.1));
+        border-color: var(--green);
+        color: var(--green);
+        box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+      }
+
+      .result-loser {
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(220, 38, 38, 0.1));
+        border-color: #ef4444;
+        color: #fca5a5;
+        box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+      }
+
+      /* Action Buttons Row */
+      .action-row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 20px;
+      }
+
+      .action-row .btn {
+        flex: 1;
+        min-width: 140px;
+      }
+
+      /* Separator */
+      .separator {
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--border), transparent);
+        margin: 25px 0;
+      }
+
+      /* Animations */
+      @keyframes spin {
+        from {
+          transform: rotate(0deg);
+        }
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .spinning {
+        display: inline-block;
+        animation: spin 1s linear infinite;
+      }
+
+      /* Handle Display */
+      .handle-display {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .handle-input {
+        flex: 1;
+        padding: 12px;
+        background: rgba(10, 1, 24, 0.8);
+        border: 2px solid var(--border);
+        border-radius: 10px;
+        color: var(--muted);
+        font-family: "Orbitron", monospace;
+        font-size: 11px;
+        word-break: break-all;
+      }
+
+      .btn-small {
+        padding: 10px 16px;
+        font-size: 12px;
+      }
+
+      /* Footer */
+      .footer {
+        text-align: center;
+        padding: 30px;
+        color: var(--muted);
+        opacity: 0.7;
+        font-size: 13px;
+      }
+
+      /* Owner Controls */
+      .owner-controls {
+        display: grid;
+        gap: 15px;
+      }
+
+      .owner-badge {
+        padding: 8px 14px;
+        background: linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(245, 158, 11, 0.2));
+        border: 1px solid var(--gold);
+        border-radius: 10px;
+        color: var(--gold);
+        font-weight: 700;
+        font-size: 12px;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <!-- Header -->
+      <div class="header">
+        <div class="logo">🎰 ENCRYPTED LOTTERY</div>
+        <div class="header-controls">
+          <div class="badge" id="net-badge">Network: —</div>
+          <div class="badge" id="relayer-badge">Relayer: —</div>
+          <button class="btn btn-primary" id="btn-connect">Connect Wallet</button>
+        </div>
+      </div>
+
+      <!-- Main Grid -->
+      <div class="grid">
+        <!-- Left Column: Ticket & Participation -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🎫 Buy Lottery Ticket</div>
+            <div class="state-badge" id="lottery-state">—</div>
+          </div>
+          <div class="card-body">
+            <!-- Ticket Visual -->
+            <div class="ticket-visual" id="ticket-visual">
+              <div class="ticket-label">Your Lucky Number</div>
+              <div class="ticket-number-display" id="ticket-display">?</div>
+              <div class="ticket-label">Encrypted • Private • Fair</div>
+            </div>
+
+            <!-- Buy Ticket Form -->
+            <div class="form-group">
+              <label>🎲 Choose Your Lucky Number (1 - 1,048,576)</label>
+              <input type="number" id="ticket-number" min="1" max="1048576" value="777" />
+            </div>
+
+            <button class="btn btn-primary" id="btn-buy-ticket" style="width: 100%">🔐 Encrypt & Buy Ticket</button>
+
+            <div class="separator"></div>
+
+            <!-- Result Section -->
+            <div class="result-box" id="result-box">
+              <div style="text-align: center; font-weight: 700">Match Result: <span id="match-result">—</span></div>
+            </div>
+
+            <!-- My Ticket Handle -->
+            <div class="form-group">
+              <label>📋 Your Ticket Handle (Encrypted)</label>
+              <div class="handle-display">
+                <div class="handle-input" id="my-ticket-handle">—</div>
+                <button class="btn btn-secondary btn-small" id="btn-copy-ticket">Copy</button>
+              </div>
+            </div>
+
+            <!-- Match Check Actions -->
+            <div class="action-row">
+              <button class="btn btn-secondary" id="btn-check-ticket">🔍 Check My Ticket</button>
+              <button class="btn btn-secondary" id="btn-decrypt-public">🔓 Decrypt (Public)</button>
+              <button class="btn btn-secondary" id="btn-decrypt-signed">🔐 Decrypt (Signed)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Info & Owner Controls -->
+        <div>
+          <!-- Lottery Info Card -->
+          <div class="card" style="margin-bottom: 20px">
+            <div class="card-header">
+              <div class="card-title">📊 Lottery Info</div>
+            </div>
+            <div class="card-body">
+              <div class="info-grid">
+                <div class="info-row">
+                  <div class="info-label">Contract:</div>
+                  <div class="info-value mono" id="contract-addr">—</div>
+                </div>
+                <div class="info-row">
+                  <div class="info-label">Owner:</div>
+                  <div class="info-value mono" id="owner-addr">—</div>
+                </div>
+                <div class="info-row">
+                  <div class="info-label">Your Account:</div>
+                  <div class="info-value mono" id="user-addr">—</div>
+                </div>
+                <div class="info-row">
+                  <div class="info-label">Ticket Price:</div>
+                  <div class="info-value" id="ticket-price">—</div>
+                </div>
+                <div class="info-row">
+                  <div class="info-label">Participants:</div>
+                  <div class="info-value" id="participant-count">—</div>
+                </div>
+                <div class="info-row">
+                  <div class="info-label">Winner Generated:</div>
+                  <div class="info-value" id="winner-gen">—</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Owner Controls Card -->
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">👑 Owner Controls</div>
+              <div class="owner-badge" id="owner-badge">You: —</div>
+            </div>
+            <div class="card-body">
+              <div class="owner-controls">
+                <button class="btn btn-secondary" id="btn-close-lottery">🔒 Close Lottery</button>
+                <button class="btn btn-primary" id="btn-generate-winner">🎰 Generate Winning Number</button>
+                <button class="btn btn-secondary" id="btn-check-all">✅ Check All Tickets</button>
+                <button class="btn btn-secondary" id="btn-publish-winner">📢 Publish Winning Number</button>
+                <button class="btn btn-secondary" id="btn-withdraw">💰 Withdraw Funds</button>
+                <button class="btn btn-secondary" id="btn-reset">🔄 Reset Lottery</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="footer">
+        ZAMA FHEVM • Encrypted Lottery with VRF on Fully Homomorphic Encryption • Sepolia Testnet
+      </div>
+    </div>
+
+    <script type="module">
+      // ===== Configuration =====
+      const CONTRACT_ADDRESS = "0x95aA8d329065D33B4ce20acC1932EC3e7C8FbB5f";
+      const CHAIN_ID_HEX = "0xaa36a7"; // Sepolia
+
+      // Relayer endpoints
+      // Note: Our simple HTTPS server doesn't have proxy middleware, so always use direct endpoints
+      const RELAYER_URL = "https://relayer.testnet.zama.org";
+      const GATEWAY_URL = "https://gateway.testnet.zama.org";
+
+      const IS_HTTPS = location.protocol === "https:";
+
+      // ===== DOM Elements =====
+      const $ = (id) => document.getElementById(id);
+      const btnConnect = $("btn-connect");
+      const netBadge = $("net-badge");
+      const relayerBadge = $("relayer-badge");
+      const lotteryState = $("lottery-state");
+      const ticketDisplay = $("ticket-display");
+      const ticketNumberInput = $("ticket-number");
+      const btnBuyTicket = $("btn-buy-ticket");
+      const resultBox = $("result-box");
+      const matchResult = $("match-result");
+      const myTicketHandle = $("my-ticket-handle");
+      const btnCopyTicket = $("btn-copy-ticket");
+      const btnCheckTicket = $("btn-check-ticket");
+      const btnDecryptPublic = $("btn-decrypt-public");
+      const btnDecryptSigned = $("btn-decrypt-signed");
+      const contractAddr = $("contract-addr");
+      const ownerAddr = $("owner-addr");
+      const userAddr = $("user-addr");
+      const ticketPrice = $("ticket-price");
+      const participantCount = $("participant-count");
+      const winnerGen = $("winner-gen");
+      const ownerBadge = $("owner-badge");
+      const btnCloseLottery = $("btn-close-lottery");
+      const btnGenerateWinner = $("btn-generate-winner");
+      const btnCheckAll = $("btn-check-all");
+      const btnPublishWinner = $("btn-publish-winner");
+      const btnWithdraw = $("btn-withdraw");
+      const btnReset = $("btn-reset");
+
+      // ===== Import Libraries =====
+      const [{ BrowserProvider, Contract, formatEther }, relayerSdk] = await Promise.all([
+        import("https://cdn.jsdelivr.net/npm/ethers@6.15.0/+esm"),
+        import("https://cdn.zama.org/relayer-sdk-js/0.3.0-5/relayer-sdk-js.js"),
+      ]);
+      const { initSDK, createInstance, SepoliaConfig, generateKeypair } = relayerSdk;
+      await initSDK();
+
+      // ===== Contract ABI =====
+      const ABI = [
+        { inputs: [], stateMutability: "view", type: "function", name: "owner", outputs: [{ type: "address" }] },
+        { inputs: [], stateMutability: "view", type: "function", name: "ticketPrice", outputs: [{ type: "uint256" }] },
+        { inputs: [], stateMutability: "view", type: "function", name: "state", outputs: [{ type: "uint8" }] },
+        {
+          inputs: [],
+          stateMutability: "view",
+          type: "function",
+          name: "getCurrentState",
+          outputs: [{ type: "string" }],
+        },
+        {
+          inputs: [],
+          stateMutability: "view",
+          type: "function",
+          name: "getParticipantCount",
+          outputs: [{ type: "uint256" }],
+        },
+        {
+          inputs: [],
+          stateMutability: "view",
+          type: "function",
+          name: "isWinningNumberGenerated",
+          outputs: [{ type: "bool" }],
+        },
+        {
+          inputs: [{ name: "participant", type: "address" }],
+          stateMutability: "view",
+          type: "function",
+          name: "hasTicket",
+          outputs: [{ type: "bool" }],
+        },
+        {
+          inputs: [
+            { name: "encryptedTicketNumber", type: "bytes32" },
+            { name: "proof", type: "bytes" },
+          ],
+          stateMutability: "payable",
+          type: "function",
+          name: "buyTicket",
+        },
+        { inputs: [], stateMutability: "nonpayable", type: "function", name: "closeLottery" },
+        { inputs: [], stateMutability: "nonpayable", type: "function", name: "generateWinningNumber" },
+        { inputs: [], stateMutability: "nonpayable", type: "function", name: "checkMyTicket" },
+        { inputs: [], stateMutability: "nonpayable", type: "function", name: "checkAllTickets" },
+        { inputs: [], stateMutability: "view", type: "function", name: "getMyTicket", outputs: [{ type: "bytes32" }] },
+        {
+          inputs: [],
+          stateMutability: "view",
+          type: "function",
+          name: "getMyMatchResult",
+          outputs: [{ type: "bytes32" }],
+        },
+        { inputs: [], stateMutability: "nonpayable", type: "function", name: "publishWinningNumber" },
+        { inputs: [], stateMutability: "nonpayable", type: "function", name: "withdraw" },
+        { inputs: [], stateMutability: "nonpayable", type: "function", name: "resetLottery" },
+      ];
+
+      // ===== State Variables =====
+      let provider = null;
+      let signer = null;
+      let contract = null;
+      let relayer = null;
+      let currentAccount = null;
+      let contractOwner = null;
+
+      // ===== Helper Functions =====
+      const short = (addr) => (addr ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : "—");
+
+      function updateStateDisplay(stateStr) {
+        lotteryState.textContent = stateStr || "—";
+        lotteryState.className = "state-badge";
+        if (stateStr === "OPEN") lotteryState.classList.add("state-open");
+        else if (stateStr === "CLOSED") lotteryState.classList.add("state-closed");
+        else if (stateStr === "WINNER_SELECTED") lotteryState.classList.add("state-winner");
+      }
+
+      function setMatchResultDisplay(isWinner, msg = "") {
+        matchResult.textContent = msg || "—";
+        resultBox.className = "result-box";
+        if (isWinner === true) {
+          resultBox.classList.add("result-winner");
+          matchResult.textContent = `🎉 WINNER! ${msg}`;
+        } else if (isWinner === false) {
+          resultBox.classList.add("result-loser");
+          matchResult.textContent = `❌ Not a winner ${msg}`;
+        }
+      }
+
+      async function ensureSepolia() {
+        const chainId = await window.ethereum.request({ method: "eth_chainId" });
+        netBadge.textContent = `Network: ${chainId === CHAIN_ID_HEX ? "Sepolia ✓" : "Wrong Network"}`;
+        if (chainId?.toLowerCase() !== CHAIN_ID_HEX) {
+          try {
+            await window.ethereum.request({
+              method: "wallet_switchEthereumChain",
+              params: [{ chainId: CHAIN_ID_HEX }],
+            });
+          } catch (e) {
+            console.error("Failed to switch network:", e);
+          }
+        }
+        const nowChain = await window.ethereum.request({ method: "eth_chainId" });
+        netBadge.textContent = `Network: ${nowChain === CHAIN_ID_HEX ? "Sepolia ✓" : "Wrong"}`;
+      }
+
+      async function updateLotteryInfo() {
+        if (!contract) return;
+        try {
+          const [stateStr, price, count, winGen] = await Promise.all([
+            contract.getCurrentState(),
+            contract.ticketPrice(),
+            contract.getParticipantCount(),
+            contract.isWinningNumberGenerated(),
+          ]);
+          updateStateDisplay(stateStr);
+          ticketPrice.textContent = `${formatEther(price)} ETH`;
+          participantCount.textContent = count.toString();
+          winnerGen.textContent = winGen ? "Yes ✓" : "No";
+        } catch (e) {
+          console.error("Failed to update lottery info:", e);
+        }
+      }
+
+      // ===== Connect Wallet =====
+      async function connect() {
+        if (!window.ethereum?.request) {
+          alert("Please install MetaMask");
+          return;
+        }
+
+        console.log("🔗 [CONNECT] Connecting wallet...");
+        await window.ethereum.request({ method: "eth_requestAccounts" });
+        await ensureSepolia();
+
+        provider = new BrowserProvider(window.ethereum);
+        signer = await provider.getSigner();
+        currentAccount = await signer.getAddress();
+        userAddr.textContent = short(currentAccount);
+        console.log(`✅ [CONNECT] Connected: ${currentAccount}`);
+
+        contract = new Contract(CONTRACT_ADDRESS, ABI, signer);
+        contractAddr.textContent = short(CONTRACT_ADDRESS);
+
+        try {
+          contractOwner = await contract.owner();
+          ownerAddr.textContent = short(contractOwner);
+          const isOwner = contractOwner.toLowerCase() === currentAccount.toLowerCase();
+          ownerBadge.textContent = isOwner ? "Owner ✓" : "Not Owner";
+          ownerBadge.style.background = isOwner
+            ? "linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(245, 158, 11, 0.3))"
+            : "linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(236, 72, 153, 0.2))";
+        } catch (e) {
+          console.error("Failed to get owner:", e);
+        }
+
+        console.log("🔐 [RELAYER] Initializing ZAMA Relayer SDK...");
+        relayer = await createInstance({
+          ...SepoliaConfig,
+          relayerUrl: RELAYER_URL,
+          gatewayUrl: GATEWAY_URL,
+          network: window.ethereum,
+          debug: true,
+        });
+        relayerBadge.textContent = `Relayer: Ready ${IS_HTTPS ? "✓" : "(Limited)"}`;
+        console.log("✅ [RELAYER] SDK ready");
+        if (!IS_HTTPS) {
+          relayerBadge.style.color = "#fbbf24";
+          btnDecryptSigned.disabled = true;
+          btnDecryptSigned.title = "Requires HTTPS";
+          console.warn("⚠️ [RELAYER] HTTPS required for signed decrypt");
+        }
+
+        btnConnect.textContent = "Disconnect";
+        await updateLotteryInfo();
+      }
+
+      function disconnect() {
+        provider = signer = contract = relayer = null;
+        currentAccount = null;
+        userAddr.textContent = "—";
+        contractAddr.textContent = "—";
+        ownerAddr.textContent = "—";
+        btnConnect.textContent = "Connect Wallet";
+        relayerBadge.textContent = "Relayer: —";
+        updateStateDisplay("—");
+        ticketPrice.textContent = "—";
+        participantCount.textContent = "—";
+        winnerGen.textContent = "—";
+        myTicketHandle.textContent = "—";
+        setMatchResultDisplay(null);
+      }
+
+      btnConnect.addEventListener("click", async () => {
+        if (signer) disconnect();
+        else await connect();
+      });
+
+      // ===== Buy Ticket =====
+      btnBuyTicket.addEventListener("click", async () => {
+        try {
+          if (!signer || !contract || !relayer) throw new Error("Connect wallet first");
+
+          const ticketNum = Number(ticketNumberInput.value);
+          if (ticketNum < 1 || ticketNum > 1048576) throw new Error("Ticket number must be 1-1048576");
+
+          console.log(`🎲 [BUY] Buying ticket with number: ${ticketNum}`);
+          const price = await contract.ticketPrice();
+
+          btnBuyTicket.textContent = "🔐 Encrypting...";
+          btnBuyTicket.disabled = true;
+
+          // Encrypt ticket number
+          console.log("🔒 [ENCRYPT] Encrypting ticket number with FHE...");
+          const enc = relayer.createEncryptedInput(CONTRACT_ADDRESS, currentAccount);
+          enc.add32(ticketNum);
+          const { handles, inputProof } = await enc.encrypt();
+          console.log("🔑 [ENCRYPT] Encrypted ticket handle:", handles[0]);
+
+          btnBuyTicket.textContent = "📤 Sending Transaction...";
+          console.log("📤 [TX] Sending buyTicket transaction...");
+
+          // Buy ticket
+          const tx = await contract.buyTicket(handles[0], inputProof, { value: price });
+          console.log("⛓️ [TX] Submitted:", tx.hash);
+          console.log("⏳ [TX] Waiting for confirmation...");
+          await tx.wait();
+          console.log("✅ [TX] Transaction confirmed!");
+
+          // Get ticket handle
+          const ticketHandle = await contract.getMyTicket();
+          myTicketHandle.textContent = ticketHandle;
+          ticketDisplay.textContent = ticketNum;
+          console.log("✅ [BUY] Ticket purchased successfully!");
+
+          btnBuyTicket.textContent = "✅ Ticket Purchased!";
+          setTimeout(() => {
+            btnBuyTicket.textContent = "🔐 Encrypt & Buy Ticket";
+            btnBuyTicket.disabled = false;
+          }, 2000);
+
+          await updateLotteryInfo();
+        } catch (e) {
+          console.error("❌ [BUY] Error:", e);
+          alert(e?.message || "Failed to buy ticket");
+          btnBuyTicket.textContent = "🔐 Encrypt & Buy Ticket";
+          btnBuyTicket.disabled = false;
+        }
+      });
+
+      // ===== Copy Ticket Handle =====
+      btnCopyTicket.addEventListener("click", async () => {
+        const handle = myTicketHandle.textContent;
+        if (!handle || handle === "—") return;
+        await navigator.clipboard.writeText(handle);
+        btnCopyTicket.textContent = "Copied!";
+        setTimeout(() => (btnCopyTicket.textContent = "Copy"), 1000);
+      });
+
+      // ===== Check Ticket =====
+      btnCheckTicket.addEventListener("click", async () => {
+        try {
+          if (!signer || !contract) throw new Error("Connect wallet first");
+
+          console.log("🔍 [CHECK] Checking ticket match...");
+          btnCheckTicket.textContent = "⏳ Checking...";
+          btnCheckTicket.disabled = true;
+
+          console.log("⚙️ [FHE] Computing FHE.eq(ticket, winner)...");
+          const tx = await contract.checkMyTicket();
+          console.log("⛓️ [TX] Check TX:", tx.hash);
+          await tx.wait();
+          console.log("✅ [FHE] Match result computed (encrypted)");
+
+          const resultHandle = await contract.getMyMatchResult();
+          console.log("🎯 [HANDLE] Match result handle:", resultHandle);
+
+          btnCheckTicket.textContent = "✅ Checked!";
+          setMatchResultDisplay(null, "(Use decrypt buttons)");
+
+          setTimeout(() => {
+            btnCheckTicket.textContent = "🔍 Check My Ticket";
+            btnCheckTicket.disabled = false;
+          }, 2000);
+        } catch (e) {
+          console.error("❌ [CHECK] Error:", e);
+          alert(e?.message || "Failed to check ticket");
+          btnCheckTicket.textContent = "🔍 Check My Ticket";
+          btnCheckTicket.disabled = false;
+        }
+      });
+
+      // ===== Decrypt Functions =====
+      function normalizePublicDecryptResult(out, handleHex) {
+        console.log("[DECRYPT] Raw response:", out);
+
+        // Handle array response
+        if (Array.isArray(out)) {
+          if (out.length === 0) return null;
+          const first = out[0];
+          // If array contains objects with value property
+          if (typeof first === "object" && first !== null && "value" in first) {
+            return first.value;
+          }
+          // If array contains direct values
+          return first;
+        }
+
+        // Handle object response with handle as key
+        if (out && typeof out === "object") {
+          const k = handleHex?.toLowerCase?.();
+          const v = out[handleHex] ?? out[k];
+          if (v === undefined || v === null) return null;
+          return typeof v === "object" && v !== null && "value" in v ? v.value : v;
+        }
+
+        // Direct value
+        return out;
+      }
+
+      async function smartDecrypt(handleHex, mode = "auto") {
+        if (!relayer || !contract) throw new Error("Connect wallet first");
+        const pair = { handle: String(handleHex), contractAddress: CONTRACT_ADDRESS };
+
+        // Public decrypt
+        if (mode === "auto" || mode === "public") {
+          try {
+            console.log("[DECRYPT] Calling publicDecrypt with:", [pair]);
+            const out = await relayer.publicDecrypt([pair]);
+            const v = normalizePublicDecryptResult(out, String(handleHex));
+            console.log("[DECRYPT] Normalized value:", v);
+            if (v != null) {
+              const result = BigInt(v) === 1n;
+              console.log("[DECRYPT] Final result:", result);
+              return result;
+            }
+          } catch (e) {
+            console.error("[DECRYPT] publicDecrypt failed:", e);
+            if (mode === "public") throw e;
+          }
+        }
+
+        // Signed decrypt
+        if (mode !== "public") {
+          if (!IS_HTTPS) throw new Error("Open over HTTPS to use signed decrypt");
+          console.log("[DECRYPT] Attempting signed decrypt...");
+          const kp = await generateKeypair();
+          const startTs = Math.floor(Date.now() / 1000).toString();
+          const daysValid = "7";
+          const eip = relayer.createEIP712(kp.publicKey, [CONTRACT_ADDRESS], startTs, daysValid);
+          const sig = await signer.signTypedData(
+            eip.domain,
+            { UserDecryptRequestVerification: eip.types.UserDecryptRequestVerification },
+            eip.message,
+          );
+          const out = await relayer.userDecrypt(
+            [pair],
+            kp.privateKey,
+            kp.publicKey,
+            sig.replace("0x", ""),
+            [CONTRACT_ADDRESS],
+            await signer.getAddress(),
+            startTs,
+            daysValid,
+          );
+          console.log("[DECRYPT] userDecrypt response:", out);
+          const picked = out[String(handleHex)] ?? out[String(handleHex).toLowerCase()];
+          if (picked == null) throw new Error("userDecrypt returned empty");
+          return BigInt(picked) === 1n;
+        }
+
+        throw new Error("Decrypt failed");
+      }
+
+      btnDecryptPublic.addEventListener("click", async () => {
+        try {
+          const resultHandle = await contract.getMyMatchResult();
+          if (!resultHandle || String(resultHandle) === "0x" + "0".repeat(64)) {
+            throw new Error("No match result. Check your ticket first.");
+          }
+
+          console.log("🔓 [DECRYPT] Decrypting (public method)...");
+          btnDecryptPublic.textContent = "⏳ Decrypting...";
+          const isWinner = await smartDecrypt(String(resultHandle), "public");
+          console.log(`🎉 [DECRYPT] Result: ${isWinner ? "WINNER!" : "Not winner"}`);
+          setMatchResultDisplay(isWinner, "(Public decrypt)");
+          btnDecryptPublic.textContent = "🔓 Decrypt (Public)";
+        } catch (e) {
+          console.error("❌ [DECRYPT] Error:", e);
+          alert(e?.message || "Public decrypt failed");
+          btnDecryptPublic.textContent = "🔓 Decrypt (Public)";
+        }
+      });
+
+      btnDecryptSigned.addEventListener("click", async () => {
+        try {
+          const resultHandle = await contract.getMyMatchResult();
+          if (!resultHandle || String(resultHandle) === "0x" + "0".repeat(64)) {
+            throw new Error("No match result. Check your ticket first.");
+          }
+
+          console.log("🔐 [DECRYPT] Decrypting (signed method)...");
+          console.log("✍️ [DECRYPT] Requesting EIP-712 signature...");
+          btnDecryptSigned.textContent = "⏳ Decrypting...";
+          const isWinner = await smartDecrypt(String(resultHandle), "signed");
+          console.log(`🎉 [DECRYPT] Result: ${isWinner ? "WINNER!" : "Not winner"}`);
+          setMatchResultDisplay(isWinner, "(Signed decrypt)");
+          btnDecryptSigned.textContent = "🔐 Decrypt (Signed)";
+        } catch (e) {
+          console.error("❌ [DECRYPT] Error:", e);
+          alert(e?.message || "Signed decrypt failed");
+          btnDecryptSigned.textContent = "🔐 Decrypt (Signed)";
+        }
+      });
+
+      // ===== Owner Controls =====
+      btnCloseLottery.addEventListener("click", async () => {
+        try {
+          if (!signer || !contract) throw new Error("Connect wallet first");
+          console.log("🔒 [OWNER] Closing lottery...");
+          btnCloseLottery.disabled = true;
+          const tx = await contract.closeLottery();
+          console.log("⛓️ [TX] Close TX:", tx.hash);
+          await tx.wait();
+          console.log("✅ [OWNER] Lottery closed! No more tickets.");
+          await updateLotteryInfo();
+          btnCloseLottery.disabled = false;
+        } catch (e) {
+          console.error("❌ [OWNER] Error:", e);
+          alert(e?.message || "Failed");
+          btnCloseLottery.disabled = false;
+        }
+      });
+
+      btnGenerateWinner.addEventListener("click", async () => {
+        try {
+          if (!signer || !contract) throw new Error("Connect wallet first");
+          console.log("🎰 [OWNER] Generating winning number with FHE VRF...");
+          btnGenerateWinner.disabled = true;
+          btnGenerateWinner.textContent = "🎰 Generating...";
+          const tx = await contract.generateWinningNumber();
+          console.log("⛓️ [TX] VRF TX:", tx.hash);
+          console.log("⏳ [FHE] Computing FHE.randEuint32()...");
+          await tx.wait();
+          console.log("✅ [OWNER] Winning number generated (encrypted)!");
+          await updateLotteryInfo();
+          alert("Winning number generated ✓");
+          btnGenerateWinner.textContent = "🎰 Generate Winning Number";
+          btnGenerateWinner.disabled = false;
+        } catch (e) {
+          console.error("❌ [OWNER] Error:", e);
+          alert(e?.message || "Failed");
+          btnGenerateWinner.textContent = "🎰 Generate Winning Number";
+          btnGenerateWinner.disabled = false;
+        }
+      });
+
+      btnCheckAll.addEventListener("click", async () => {
+        try {
+          if (!signer || !contract) throw new Error("Connect wallet first");
+          console.log("✅ [OWNER] Checking all tickets (batch)...");
+          btnCheckAll.disabled = true;
+          const tx = await contract.checkAllTickets();
+          console.log("⛓️ [TX] Batch check TX:", tx.hash);
+          await tx.wait();
+          console.log("✅ [OWNER] All tickets checked!");
+          alert("All tickets checked ✓");
+          btnCheckAll.disabled = false;
+        } catch (e) {
+          console.error("❌ [OWNER] Error:", e);
+          alert(e?.message || "Failed");
+          btnCheckAll.disabled = false;
+        }
+      });
+
+      btnPublishWinner.addEventListener("click", async () => {
+        try {
+          if (!signer || !contract) throw new Error("Connect wallet first");
+          console.log("📢 [OWNER] Publishing winning number...");
+          btnPublishWinner.disabled = true;
+          const tx = await contract.publishWinningNumber();
+          console.log("⛓️ [TX] Publish TX:", tx.hash);
+          await tx.wait();
+          console.log("✅ [OWNER] Winning number is now publicly decryptable!");
+          alert("Winning number published ✓");
+          btnPublishWinner.disabled = false;
+        } catch (e) {
+          console.error("❌ [OWNER] Error:", e);
+          alert(e?.message || "Failed");
+          btnPublishWinner.disabled = false;
+        }
+      });
+
+      btnWithdraw.addEventListener("click", async () => {
+        try {
+          if (!signer || !contract) throw new Error("Connect wallet first");
+          btnWithdraw.disabled = true;
+          const tx = await contract.withdraw();
+          await tx.wait();
+          alert("Funds withdrawn ✓");
+          btnWithdraw.disabled = false;
+        } catch (e) {
+          console.error(e);
+          alert(e?.message || "Failed");
+          btnWithdraw.disabled = false;
+        }
+      });
+
+      btnReset.addEventListener("click", async () => {
+        try {
+          if (!signer || !contract) throw new Error("Connect wallet first");
+          if (!confirm("Reset lottery? This clears all participants.")) return;
+          btnReset.disabled = true;
+          const tx = await contract.resetLottery();
+          await tx.wait();
+          await updateLotteryInfo();
+          alert("Lottery reset ✓");
+          btnReset.disabled = false;
+        } catch (e) {
+          console.error(e);
+          alert(e?.message || "Failed");
+          btnReset.disabled = false;
+        }
+      });
+
+      // ===== Auto-connect if already connected =====
+      if (window.ethereum) {
+        window.ethereum.on?.("accountsChanged", () => location.reload());
+        window.ethereum.on?.("chainChanged", () => location.reload());
+        try {
+          const accounts = await window.ethereum.request({ method: "eth_accounts" });
+          if (accounts && accounts.length) await connect();
+        } catch (e) {
+          console.error("Auto-connect failed:", e);
+        }
+      }
+    </script>
+  </body>
+</html>
